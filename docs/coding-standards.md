@@ -1,5 +1,20 @@
 # Coding Standards: basketch
 
+> **Status 2026-12-17: partly obsolete — read before using.** Written for the April React + Vite / Python-scraper stack. Where this file and the sources below disagree, the sources win.
+> - **§1.1:** `web/` → `web-next/` (own Next tsconfig, `@/*` alias); "Prettier" → Biome (`web-next/biome.jsonc`); `@shared/*` imports → relative paths (CLAUDE.md "Folder Structure"); page/layout/route files need default exports (App Router).
+> - **§1.2 obsolete:** no aktionis scraper; the only Python is `pipeline/collection/infrastructure/migros/ocr.py` (technical-architecture.md v2.0 §4, §5.1).
+> - **§2 obsolete:** layout is in CLAUDE.md "Folder Structure" and technical-architecture.md v2.0 §4–§5 (`pipeline/collection|transformation|storage/`, `web-next/src/`, `__fixtures__/`).
+> - **§3 obsolete except §3.1 accessibility rules:** Server Components + zustand, no `useCachedQuery`, no shadcn CLI; store colours = `web-next/src/lib/store-tokens.ts`, never backgrounds (CLAUDE.md); favourites two-tier and html2canvas card retired (technical-architecture.md v2.0 §5.4, §7).
+> - **§4 obsolete:** data via `web-next/src/server/data/` (`'use cache'` keyed by Zurich date, `todayInZurich`, never UTC); `BROWSE_CATEGORIES` now 22 entries (technical-architecture.md v2.0 §5.4, §8; CLAUDE.md "Key Coding Patterns").
+> - **§5 obsolete except name normalisation and the upsert key:** `OfferSource` / `CollectionResult`, empty is a failure; flow and file names in technical-architecture.md v2.0 §5.1–§5.3, §6; NDJSON telemetry (§9).
+> - **§6 stale:** three suites + ocr.py pytest + Playwright/axe (CLAUDE.md "Testing Commands"; technical-architecture.md v2.0 §11; `npm run e2e:prod` per web-next/AGENTS.md).
+> - **§7 stale:** Mon/Tue/Thu runs, deadline exit 75 + one retry, failed source = degraded run (technical-architecture.md v2.0 §5.1, §9).
+> - **§8 stale:** `main` is branch-protected, changes go through PRs (`ci.yml`); real ignore list is `.gitignore`.
+> - **§9 obsolete:** `VITE_*` → `NEXT_PUBLIC_*`; full list in CLAUDE.md "Environment Variables" and technical-architecture.md v2.0 §10.
+> - **§11 rules 4, 6, 13, 14 obsolete** (`@shared` imports, `useCachedQuery`, html2canvas, two-tier favourites); rule 7 → the three suites in CLAUDE.md.
+> - **§12 gate 1:** never `npx tsc` from root — use each folder's `./node_modules/.bin/tsc` (CLAUDE.md "Testing Commands"); **gate 4:** `technical-architecture.md` (v2.0), not `-v2.md`.
+> - **Still holds:** §1.1 (except the lines above), §1.3, §3.1 accessibility rules, §10.
+
 **Version:** 2.0
 **Date:** 12 April 2026
 **Scope:** All code in the basketch repository (pipeline, frontend, shared)
