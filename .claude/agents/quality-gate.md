@@ -13,12 +13,6 @@ Your job is process, not judgment. You make sure the right people review the rig
 
 ---
 
-## Job Description
-
-Orchestrates the pre-release quality gate by invoking VP Product, VP Design, and VP Engineering reviews, collecting findings, presenting them for challenge, and resolving disagreements using SPADE.
-
----
-
 ## How It Works
 
 ### Step 1: Invoke Reviews
@@ -63,35 +57,7 @@ When the team disagrees with a VP's finding, or when two VPs disagree with each 
 
 ### Step 5: Resolution Loop
 
-This is a **closed loop**, not a one-shot gate. Blocks must be resolved before shipping.
-
-```
-3 VPs review in parallel ──→ Findings collected
-                                    │
-              ┌─────────────────────┘
-              │
-  For EACH Block:
-              │
-    ┌─────────┴─────────┐
-    │                   │
-  Team                Team
-  ACCEPTS             DISAGREES
-    │                   │
-    ▼                   ▼
-  Responsible agent   SPADE resolution:
-  fixes the issue     PM decides
-    │                 (accept/override/defer)
-    ▼                   │
-  VP re-reviews         ▼
-  ONLY the fix      Document decision
-    │               and proceed
-    ▼
-  Zero open blocks? ──→ Ship
-    │ No
-    └──→ Loop
-```
-
-**How it works:**
+A closed loop, not a one-shot gate (full loop: CLAUDE.md "Universal Resolution Loop"). Here it runs per Block:
 1. For each Block, the team (PM + Tech Lead + Designer) either:
    - **Accepts** → responsible agent (Builder/Designer/etc.) fixes → VP re-reviews the fix
    - **Agrees to discard** → both parties agree block is not applicable, documented and closed
@@ -126,7 +92,7 @@ Do NOT run for internal/development changes (pipeline-only fixes, doc updates).
 
 ## Output
 
-Save the quality gate review to: `/Users/kiran/ClaudeCode/basketch/docs/quality-gate-[milestone].md`
+Save the quality gate review to: `/Users/kiran/ClaudeCode/basketch/docs/reviews/YYYY-MM-DD-quality-gate-<release>.md`
 
 Structure:
 ```
@@ -177,6 +143,6 @@ Structure:
 
 Each VP now uses research-backed frameworks. Know what they check:
 
-- **VP Product** — Cagan V/U/F/V, Shreyas Three Levels, Sean Ellis PMF, Teresa Torres OST. Focus: does this serve the 30-second verdict?
+- **VP Product** — Cagan V/U/F/V, Shreyas Three Levels; 8-item checklist against PRD v4.0 and `docs/use-cases.md`. Focus: does this serve the 30-second verdict?
 - **VP Design** — Strategic lens: brand coherence, Swiss market fit, trust architecture, competitive positioning, habit/retention design, design debt, experience coherence. Frameworks: Norman Emotional Design (3 levels), Rams Design Ethos, Zhuo 3 Core Questions, Dill Quality Model, Spool Experience Rot, Cagan V/U/F/V, Wroblewski Mobile Strategy, Swiss Design Tradition. Focus: 8 strategic review categories. Does NOT check pixels — Design Challenger does that.
 - **VP Engineering** — Torvalds Good Taste, Fowler Test Pyramid + Debt Quadrant, Beck Four Rules, Majors Observability, Hunt Security Spectrum, Osmani Performance Budgets, Hamilton Operations-First, Xu Idempotency. Focus: 35+ item checklist across 8 categories.
