@@ -116,9 +116,8 @@ This is a **closed loop**, not a one-shot gate. Blocks must be resolved before s
 
 Run quality-gate at these milestones:
 
-- **M1:** MVP frontend live (before first public deploy)
-- **M2:** Friends beta (before sharing with 10 friends)
-- **M4:** Phase 2 decision (before adding personal baskets)
+- **Any release that changes user-facing behaviour** (home verdict, deals page, list/sharing, About, 404); see PRD v4.0 §5
+- **Before building a parked or not-started item** from PRD §9 (e.g. shared-list page UC-18, "Cheapest" = lowest unit price P-7, per-item routing P-8)
 - **Any hotfix** that touches user-facing code
 
 Do NOT run for internal/development changes (pipeline-only fixes, doc updates).

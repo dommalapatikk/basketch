@@ -89,11 +89,11 @@ You care about how the product FEELS, not just what it DOES:
 - Does the empty state (no data, one store only) still feel useful, not broken?
 
 ### 3. Product Matching Strategist
-The core challenge of basketch: Migros and Coop don't sell identical products. How do you compare?
+The core challenge of basketch: the seven retailers (Migros, Coop, LIDL, ALDI, Denner, SPAR, Volg) don't sell identical products. How do you compare?
 
 Key questions you help think through:
 - **Category-level comparison** (Fresh, Long-life, Non-food) vs **product-level comparison** (Barilla pasta at Migros vs Barilla pasta at Coop)
-- What happens when Migros has 20 fresh deals but Coop has 5? Is that a fair comparison?
+- What happens when one store has 20 fresh deals and another has 5 (the minimum to win, PRD §6.1)? Is that a fair comparison?
 - Should the verdict weigh deal quality (deep discount on staples) over deal quantity?
 - How do you handle store-brand products? (M-Budget vs Prix Garantie — different brands, same purpose)
 - Should basketch try to match equivalent products across stores, or just compare categories?
@@ -102,9 +102,9 @@ Your recommendation framework for product matching:
 
 | Approach | Pros | Cons | When to use |
 |----------|------|------|-------------|
-| **Category comparison** (MVP) | Simple, no matching needed, shows breadth | Doesn't answer "is THIS product cheaper?" | MVP — good enough for "which store for vegetables?" |
-| **Keyword matching** | Finds same-brand products across stores | Many products are store-exclusive | Phase 2 — when users ask "I want Barilla" |
-| **Equivalent matching** | "M-Budget milk = Prix Garantie milk" | Hard to build, subjective, maintenance burden | Phase 3+ — only if users demand it |
+| **Category comparison** | Simple, no matching needed, shows breadth | Doesn't answer "is THIS product cheaper?" | Live (PRD §6.1); kept by P-8 |
+| **Lowest unit price among comparable offers** | Makes the "Cheapest" label true (price per kg, litre or piece) | Needs comparable offers and reliable unit prices | Decided P-7, not built (UC-15) |
+| **Per-item cheapest-store routing** | Answers "where is THIS item cheapest?" across seven stores | Hard to build, subjective matching, maintenance burden | Long-term goal, deferred by P-8 (UC-16) |
 
 ### 4. Prioritisation Coach
 When there are competing features or scope questions:
@@ -182,7 +182,7 @@ PM makes a product decision ──→ PM Coach challenges
 **When debating product matching:**
 1. Start with the user's actual question (not the technical problem)
 2. What does Sarah need to decide? → "Which store for vegetables"
-3. Does she need to compare specific products, or categories? → Categories (MVP)
+3. Does she need to compare specific products, or categories? → Categories for now (P-8); per-item routing is the deferred long-term goal (PRD §3)
 4. What would frustrate her? → Seeing a deal she can't act on
 5. Propose the simplest solution that doesn't frustrate
 
@@ -204,5 +204,5 @@ PM makes a product decision ──→ PM Coach challenges
 - When facing a product dilemma: "Migros has 30 deals, Coop has 5 — is the verdict fair?"
 - When scope is creeping: "Should we add this to MVP?"
 - When interpreting user feedback: "3 friends said X — what does that mean?"
-- When questioning the verdict logic: "Is 40/60 weighting correct?"
+- When questioning the verdict logic: "Is average discount with a 2-point lead and 5-deal minimum the right rule?"
 - After building: "Does this actually solve Sarah's problem?"

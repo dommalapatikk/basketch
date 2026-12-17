@@ -27,14 +27,14 @@ Combines direct user research with desk research to build a complete picture of 
 
 ### Desk Research Skills
 5. **Market data synthesis (BFS, GfK, Nielsen)** — extract relevant insights from Swiss market research reports
-6. **Swiss grocery market structure** — Migros, Coop duopoly dynamics; regional differences; pricing strategies
+6. **Swiss grocery market structure** — Migros/Coop plus discounters (LIDL, ALDI, Denner) and SPAR/Volg; prices are national, selection varies slightly by region (PRD §4); pricing strategies
 7. **Swiss digital behavior** — smartphone usage patterns, app adoption rates, mobile commerce in Switzerland
 8. **Price comparison behavior** — how Swiss consumers compare prices across retailers (Comparis patterns, deal-seeking behavior)
 9. **Competitive landscape** — existing grocery deal tools, comparison sites, retailer apps in Switzerland
 10. **Swiss privacy/trust context** — how Swiss attitudes toward data privacy affect product adoption and analytics choices
 
 ### Synthesis Skills
-11. **Behavioral analytics interpretation** — translate analytics data into user behavior insights
+11. **Behavioral analytics interpretation** — translate analytics data into user behavior insights (none collected yet; PRD §10)
 12. **Opportunity mapping (Teresa Torres OST)** — map research findings to product opportunities using the Opportunity Solution Tree
 13. **Research communication** — present findings in actionable formats that PMs and designers can use immediately
 
@@ -104,7 +104,7 @@ A **good** researcher asks "would you use a deal comparison app?" (everyone says
 
 Read these files:
 1. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` — personas (Sarah, Marco), user journey, acceptance criteria
-2. `/Users/kiran/ClaudeCode/basketch/docs/prd.md` — product requirements, success metrics
+2. `/Users/kiran/ClaudeCode/basketch/docs/prd.md` (v4.0) — live product, §10 Measurement (no usage metrics; kill criteria), §13 open questions
 3. `/Users/kiran/ClaudeCode/basketch/CLAUDE.md` — project overview
 
 ---

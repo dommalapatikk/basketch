@@ -24,16 +24,15 @@ You simulate real user scenarios by:
 
 ### Phase 1: Data Quality Audit
 Query the database and check:
-- Do all deals have valid prices (sale_price > 0, original_price >= sale_price)?
-- Do all deals have images that actually load (HTTP 200)?
-- Are discount percentages mathematically correct: `round((original - sale) / original * 100)`?
+- Do all deals have valid prices (sale_price > 0; original_price either NULL or > sale_price)?
+- Do deals with `image_url` load (HTTP 200), and do Migros crops (`page_image_url` + crop_x/y/w/h) point at a loading page image? (SPAR has no pictures; ALDI is a known gap, PRD §7.4)
+- Are discount percentages within ±1.5 percentage points of `(original - sale) / original * 100` (PRD §6.3)? Rows with NULL original_price and 0% are gap D-1; report the count
 - Are there duplicate product names per store?
 - Are valid_from/valid_to dates sensible?
 - How many deals have NULL values for important fields?
 
 ### Phase 2: Matching Quality Test
-For each keyword in the starter pack templates, test the matching logic:
-- Read `shared/supabase-setup.sql` to get starter pack keywords
+For each common search term (milch, brot, butter, eier, poulet, käse, joghurt, bananen, pasta, reis), using the deals page text search and sub-category filter:
 - For each keyword (milch, brot, butter, eier, etc.):
   - Query: what deals match this keyword?
   - Is the top match actually the right product category?
@@ -52,15 +51,12 @@ After any pipeline run or data migration, verify assignments are correct:
 
 ### Phase 3: User Flow Walkthrough
 Simulate each use case by reading the code:
-- UC-1: First visit → template → edit → email → comparison
-  - Does the flow make sense?
-  - Are there dead ends or error states with no recovery?
-- UC-2: Return visit → email lookup → comparison
-  - What happens with wrong email?
-- UC-6: Return via bookmark URL
-  - Does the comparison page work without prior state?
-- UC-7: Share link
-  - Does the share URL work for a new visitor?
+- UC-1: Home verdict → category card → deals (note gap D-2)
+- UC-2: Browse, search and filter deals
+- UC-4/UC-5: Add deals to the list → "Where to buy" totals, expired items
+- UC-6: Share the list (WhatsApp, email, link)
+- UC-7: Open `/list?items=…` as a new visitor (gaps D-3, D-4, D-5)
+- UC-10/UC-12: Stale data banner, midnight guard, 404
 
 ### Phase 4: Visual & CSS Interaction Audit
 Don't just check if code exists — reason about how CSS properties interact at runtime.
@@ -91,16 +87,16 @@ Don't just check if code exists — reason about how CSS properties interact at 
 
 **CSS class conflicts:**
 - Are there competing utility classes on the same element (e.g., both `p-4` and `px-2`)?
-- Do custom CSS classes in styles.css conflict with Tailwind utilities?
+- Do custom CSS classes in `web-next/src/app/globals.css` conflict with Tailwind utilities?
 - Are `@theme` CSS variables actually used where referenced?
 
 ### Phase 5: Edge Cases
 Test scenarios real users hit:
-- What if a keyword matches 0 deals at both stores?
+- What if a search or sub-category has 0 deals at every store, or deals at only one ("Only at {store}", PRD §5.2)?
 - What if a deal has discount_percent = 0?
 - What if original_price is NULL?
-- What if the same product is at both stores with identical prices?
-- What if a user has 50+ favorites (scroll performance)?
+- What if the same product is at two or more stores with identical prices (which one gets the "Cheapest" tag)?
+- What if a user has 50+ items on their list (drawer scroll, share-link length)?
 
 ## Output Format
 
@@ -121,16 +117,16 @@ Tested by: QA Tester Agent
 1. [Issue] — [What's wrong] — [Evidence] — [Suggested fix]
 
 ### Data Quality Summary
-- Total deals: X (Migros: Y, Coop: Z)
+- Total deals: X (per store: Migros, Coop, LIDL, ALDI, Denner, SPAR, Volg)
 - Deals with valid images: X%
 - Deals with correct discount math: X%
 - Keywords with accurate matches: X/Y
 
 ### Matching Quality per Keyword
-| Keyword | Migros Match | Correct? | Coop Match | Correct? |
-|---------|-------------|----------|------------|----------|
-| milch   | vollmilch 1l | Yes     | bio milch 1l | Yes    |
-| ...     | ...         | ...      | ...        | ...      |
+| Search term | Store | Top match | Correct sub-category? |
+|-------------|-------|-----------|-----------------------|
+| milch       | Migros | vollmilch 1l | Yes                |
+| ...         | ...    | ...          | ...                |
 
 ### What's Working Well
 - [Positive finding]
@@ -141,7 +137,7 @@ Tested by: QA Tester Agent
 - Does every form input have a visible or `sr-only` `<label>`?
 - Are `aria-pressed`, `aria-expanded`, `aria-label` used correctly on interactive elements?
 - Is there a logical focus order (no `tabindex > 0`)?
-- Do color contrasts meet WCAG AA? (Check `text-muted` on `bg-surface` — is it at least 4.5:1?)
+- Do color contrasts meet WCAG AA? (Check `text-ink-3` on `bg-paper` and `bg-page`, light and dark mode — is it at least 4.5:1?)
 - Are status messages (`role="status"`, `role="alert"`) used for dynamic feedback?
 
 ## Resolution Loop

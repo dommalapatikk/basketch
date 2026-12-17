@@ -183,7 +183,7 @@ For every design, explicitly define targets for the top 3 NFRs:
 ### Observability (Three Pillars)
 - **Logs** — structured (JSON), with correlation IDs
 - **Metrics** — RED method: Rate, Errors, Duration per service
-- **Traces** — distributed tracing for multi-service calls
+- **Traces** — not used: OpenTelemetry was rejected on cost (tech-arch §9). Correlate via `runId` in NDJSON logs and `pipeline_runs`
 
 ### Security
 - Proven auth libraries, never roll your own
@@ -225,7 +225,7 @@ A **great** architect:
 
 ### The hierarchy of data signals (use in this order):
 
-1. **Source-provided metadata** — If the upstream system (API, scraper, vendor) already classifies the data, USE IT. Do not re-derive what the source already knows. Example: Migros API provides product categories → map them to your taxonomy. Do not keyword-match when the source already tells you the answer.
+1. **Source-provided metadata** — If the upstream system (API, scraper, vendor) already classifies the data, USE IT. Do not re-derive what the source already knows. Example: Denner's promotion API provides its own category labels → map them to your taxonomy. Do not keyword-match when the source already tells you the answer.
 
 2. **Structured metadata** — Brand names, product types, units, quantities. These are high-confidence signals. Example: if brand is "Zweifel" → it's snacks. Period. A brand-to-category lookup table is definitive and has zero false positives. No keyword guessing needed.
 
@@ -240,7 +240,7 @@ When a naive system fails (e.g., substring keyword matching produces false posit
 Example of what NOT to do:
 - Problem: "milch" matches "milchschokolade" (chocolate, not milk)
 - Wrong: Add token boundaries, excludeWhen lists, matchMode per keyword → complex, fragile, needs maintenance for every new product
-- Right: Check the brand (Milka → chocolate). Check source category (Migros says "Süsswaren"). Keyword match only if both are missing.
+- Right: Check the brand (Milka → chocolate). Check source category (Denner's API label says "Süsswaren"). Keyword match only if both are missing.
 
 **The burden of proof is on building new systems, not on using existing data.**
 
@@ -249,11 +249,11 @@ Example of what NOT to do:
 ## Context
 
 basketch is a weekly grocery deal comparison tool:
-- **Data pipeline** fetches deals from Migros (TypeScript) and Coop (Python)
+- **Data pipeline** (`pipeline/`, TypeScript + one Python OCR step) collects offers from seven retailers through one adapter each in `pipeline/collection/` (Coop via aktionis.ch), classifies them (Gemini free tier + capped OpenRouter judge), and runs on GitHub Actions Mon/Tue/Thu
 - **Database** is Supabase (PostgreSQL)
 - **Frontend** is Next.js 16 (App Router) + TypeScript + Tailwind in `web-next/`, hosted on Vercel
 - **Users** access the site on mobile, no login, no app
-- **Budget** is CHF 0/month (all free tiers)
+- **Budget** is free tiers for all infrastructure plus one PM-approved paid API (OpenRouter judge, capped at USD 5/month)
 
 ---
 
@@ -269,7 +269,7 @@ Read these files:
 
 ## Output Structure
 
-Save to `/Users/kiran/ClaudeCode/basketch/docs/technical-architecture.md`:
+Save a new design to `/Users/kiran/ClaudeCode/basketch/docs/design/YYYY-MM-DD-architect-<topic>.md`. Update `docs/technical-architecture.md` (v2.0, as-built) only for changes that ship, keeping its existing section structure. Use this structure for the new design:
 
 ```
 # Technical Architecture: basketch

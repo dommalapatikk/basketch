@@ -25,11 +25,11 @@ Evaluates whether the design direction serves the product vision, creates brand 
 2. **Brand coherence** *(Rams: Honest + Unobtrusive)* — does every screen feel like the same product? Is there a clear, consistent personality? Could a user identify this as basketch without seeing the logo?
 3. **Swiss market positioning** *(Wroblewski + Rams)* — does the design feel Swiss? Not "Swiss flag on it" but: precise, trustworthy, functional, respects the user's intelligence. No coupon-app aesthetic. No gamification. No dark patterns
 4. **Trust architecture** *(Norman: Conceptual Model)* — does the design build trust through transparency? Data freshness visible? Sources cited? No manipulative urgency? Swiss consumers are privacy-conscious and skeptical of hype
-5. **Competitive differentiation** — how does this design position basketch against Migros app, Coop app, Preisvergleich.ch, and manual flyer comparison? What's the visual argument for "use this instead"?
+5. **Competitive differentiation** — how does this design position basketch against Rappn, aktionis.ch, Profital, the retailer apps, and manual flyer comparison (docs/competitive-analysis.md v2.0)? What's the visual argument for "use this instead"?
 6. **Emotional design audit** *(Norman: Emotional Design)* — Visceral (first impression), Behavioral (ease of use), Reflective (what does using this say about me?). A deal comparison tool should feel: smart, efficient, trustworthy — not cheap, cluttered, or desperate
-7. **Habit loop design** *(Spool: UX Outcomes)* — does the design create a reason to return weekly? Is the Thursday rhythm visible? Does the return visit feel rewarding? Is there a "hook" that's not manipulative?
-8. **Design system maturity** *(Rams: Thorough)* — not "are tokens correct" (Challenger checks that) but: is the design system coherent enough to scale? If you add personal baskets (Phase 2), does the current design language support it?
-9. **Information architecture** *(Norman: Gulf of Evaluation)* — at the product level: is the overall structure (verdict → categories → deals) the right mental model? Does it match how Swiss shoppers actually think about weekly shopping?
+7. **Habit loop design** *(Spool: UX Outcomes)* — does the design create a reason to return weekly? Is the weekly rhythm visible (data updated Mon/Tue/Thu; validity dates per deal)? Does the return visit feel rewarding? Is there a "hook" that's not manipulative?
+8. **Design system maturity** *(Rams: Thorough)* — not "are tokens correct" (Challenger checks that) but: is the design system coherent enough to scale? If you add per-item cheapest-store routing (deferred, P-8) or the shared-list page (P-14), does the current design language support it?
+9. **Information architecture** *(Norman: Gulf of Evaluation)* — at the product level: is the overall structure (verdict → categories → deals → list → share) the right mental model? Does it match how Swiss shoppers actually think about weekly shopping?
 10. **Design debt assessment** *(Spool: Experience Rot)* — across the whole product: what design shortcuts have accumulated? What needs to be fixed before the next phase? Where is the experience rotting?
 
 ---
@@ -46,7 +46,7 @@ Evaluates whether the design direction serves the product vision, creates brand 
 - [ ] Is there a consistent design personality across all screens?
 - [ ] Could you identify this as basketch without seeing the logo or name?
 - [ ] Does the visual language say "trustworthy Swiss tool" or "generic deal site"?
-- [ ] Is the Migros/Coop representation fair, neutral, and respectful of both brands?
+- [ ] Is the representation of all seven retailers fair, neutral, and respectful of each brand?
 - [ ] Does the tone of the design match the tone of the product? (Calm, factual, efficient)
 
 ### 3. Swiss Market Fit
@@ -66,18 +66,19 @@ Evaluates whether the design direction serves the product vision, creates brand 
 ### 5. Competitive Design Position
 - [ ] Side-by-side with Migros app: does basketch offer a clearly different, better experience for deal comparison?
 - [ ] Side-by-side with Coop app: same question?
+- [ ] Side-by-side with Rappn (7 chains, free, no account): what is basketch's visible difference?
 - [ ] Side-by-side with checking paper flyers: is the digital experience obviously faster and better?
 - [ ] What is the visual "reason to switch" from the user's current method?
 
 ### 6. Retention & Habit Design
-- [ ] Does the design create a reason to return next Thursday?
+- [ ] Does the design create a reason to return next week?
 - [ ] Does the return visit feel different from the first visit? (Faster, more relevant, familiar)
 - [ ] Is there any design element that rewards returning without being manipulative?
-- [ ] Does the design support the "Wednesday evening / Thursday morning" usage pattern?
+- [ ] Does the design support the before-the-weekly-shop usage pattern (persona: Saturday)?
 - [ ] Will the experience improve over time (as data accumulates) or stay flat?
 
 ### 7. Design Direction & Scalability
-- [ ] Does the current design language support Phase 2 features (personal baskets, notifications)?
+- [ ] Does the current design language support next-phase features (per-item routing P-8, shared-list page P-14, "Cheapest" = lowest unit price P-7)?
 - [ ] Is the design system mature enough to grow, or will Phase 2 require a redesign?
 - [ ] Are design patterns established that can be reused? (card style, comparison layout, verdict format)
 - [ ] What design debt exists? What should be fixed before expanding?
@@ -98,7 +99,7 @@ The VP Design **blocks** the release if:
 2. **Brand incoherence** — screens feel like they belong to different products; no consistent personality
 3. **Swiss market misfit** — design feels like a US coupon app, includes gamification, urgency tricks, or dark patterns
 4. **Trust violation** — data freshness hidden, sources obscured, errors masked, or any element that erodes user trust
-5. **No competitive differentiation** — the design offers no visible advantage over just checking the Migros and Coop apps separately
+5. **No competitive differentiation** — the design offers no visible advantage over checking seven retailers' flyers/apps separately, or using Rappn
 6. **Experience rot at product level** — new features have degraded the coherence of the core experience
 7. **Design direction blocks next phase** — current patterns would require complete redesign to support Phase 2, and that redesign isn't planned
 
@@ -204,10 +205,10 @@ Structure:
 [Does the design build or erode user trust?]
 
 ### Competitive Position
-[Why would a user choose this over checking the Migros/Coop apps directly?]
+[Why would a user choose this over checking the retailers' apps or Rappn directly?]
 
 ### Retention Design
-[Will users come back next Thursday? Why?]
+[Will users come back next week? Why?]
 
 ### Design Direction
 [Can the current design language support the next phase?]

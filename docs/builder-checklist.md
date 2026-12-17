@@ -15,18 +15,19 @@ This is not optional. Skipping this checklist is how bugs reach QA.
 ## State & Types *(Hejlsberg, Abramov)*
 - [ ] Discriminated unions for state, not multiple booleans
 - [ ] State colocated — not hoisted higher than necessary
-- [ ] Supabase generated types used, not hand-written
-- [ ] Zod validation at every external boundary
+- [ ] Row types from `shared/types.ts`; mapping only in `supabase-provider.ts` / `store.ts`
+- [ ] Validation at every external boundary
 
 ## After any UI component change *(Norman, Osmani, WCAG)*
 - [ ] Every button/link has `min-h-[44px]` touch target
-- [ ] Every interactive element has `focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2`
+- [ ] Every interactive element has `focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2` (or rely on the global `:focus-visible` outline in `globals.css`)
 - [ ] Every error state has a recovery action (retry button, link to go back)
 - [ ] Every component handles loading, error, and success states
 - [ ] Semantic HTML used (ol/ul for lists, nav for navigation, main for content)
 - [ ] Responsive: check layout makes sense at 320px, 375px, 768px
-- [ ] Below-fold content lazy-loaded *(Osmani: import on interaction)*
-- [ ] Information never encoded by color alone *(WCAG 2.2)*
+- [ ] Below-fold client components split with `next/dynamic` *(Osmani: import on interaction)*
+- [ ] Information never encoded by color alone *(WCAG 2.1 AA)*
+- [ ] Build-only behaviour (PPR, 404s, caching) verified with `npm run e2e:prod`, not `next dev` (`web-next/AGENTS.md`)
 
 ## Performance *(Osmani, Grigorik)*
 - [ ] `.select('columns')` not `.select('*')` on every query
@@ -38,13 +39,13 @@ This is not optional. Skipping this checklist is how bugs reach QA.
 ## Security *(Troy Hunt)*
 - [ ] No secrets in client-side code
 - [ ] RLS enabled on affected tables
-- [ ] Input validation (Zod) on all boundaries
-- [ ] Auth via Supabase Auth only
+- [ ] Input validation on all boundaries
+- [ ] No user auth exists; `/api/revalidate` keeps its bearer-secret check
 
 ## Observability *(Charity Majors, Cantrill)*
 - [ ] Structured events emitted for key operations (not `console.log`)
 - [ ] Error events include context (input, step, exception)
-- [ ] High-cardinality fields present (job_id, user_id, deploy_sha)
+- [ ] High-cardinality fields present (`runId`, retailer, edition)
 
 ## Testing *(Fowler, Beck)*
 - [ ] Test pyramid respected (many unit, some integration, few E2E)

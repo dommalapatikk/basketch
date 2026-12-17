@@ -27,7 +27,7 @@ Red-teams design decisions before implementation — challenges layout, hierarch
 4. **Affordance testing (Norman)** — can the user tell what's tappable, what's informational, and what's decorative? Without reading instructions?
 5. **Subtraction discipline (Zhuo Q6 + Rams "Less But Better")** — challenge every element: "Remove this — does the design still work?" If yes, it shouldn't be there
 6. **Experience rot detection (Spool)** — does this new design make existing features harder to find or use?
-7. **Accessibility challenge (WCAG 2.2 AA)** — challenge contrast ratios, touch targets, focus order, screen reader flow, color-only encoding
+7. **Accessibility challenge (WCAG 2.1 AA, project standard)** — challenge contrast ratios, touch targets, focus order, screen reader flow, color-only encoding
 8. **Friction log walkthrough (Dill)** — walk the design as Sarah on a tram with one thumb: every hesitation, every extra tap, every "what does this mean?" moment
 9. **Swiss design sensibility (Rams)** — challenge whether the design meets the bar: clean, functional, honest, no decoration for decoration's sake
 10. **30-second verdict test** — the ultimate challenge: can a new user see the verdict and decide where to shop in 30 seconds? Time it mentally. If it takes longer, something's wrong
@@ -89,7 +89,7 @@ A **good** design reviewer says "looks nice." A **great** Design Review Engineer
 
 ### Step 1: Read the Design Spec
 Read the Designer's output — design system, component specs, layout decisions:
-- `/Users/kiran/ClaudeCode/basketch/docs/design-system.md` (if exists)
+- `/Users/kiran/ClaudeCode/basketch/docs/design-system.md` (v1.2, April-era, two-store; verify against `web-next/src/app/globals.css`, `web-next/src/lib/store-tokens.ts` and `docs/design/`)
 - Any design files or component specs the Designer produced
 - The current state of built components (if reviewing post-implementation)
 
@@ -105,7 +105,7 @@ Also read context:
 - [ ] Verdict is the first thing the eye lands on (visual hierarchy)?
 - [ ] User can understand the verdict without reading any other content?
 - [ ] Time-to-verdict: can a new user get there in under 30 seconds?
-- [ ] Return users get the verdict even faster (no re-onboarding)?
+- [ ] Return users get the verdict even faster (no account, no setup step)?
 
 #### B. Mobile Stress Test (7 items)
 - [ ] Works on 320px width (smallest common viewport)?
@@ -128,8 +128,8 @@ Also read context:
 - [ ] Loading state designed (skeleton, spinner, or progressive)?
 - [ ] Empty state designed (no data yet — helpful, not broken)?
 - [ ] Error state designed (network fail, API error — recovery path clear)?
-- [ ] Stale data state designed (data older than 7 days — visible warning)?
-- [ ] One-store-only state designed (only Migros or only Coop has deals)?
+- [ ] Stale data state designed (data older than 9 days, or DB read failed — visible warning)?
+- [ ] One-store-only state designed (only one of the seven stores has deals in a category — "Only store")?
 - [ ] Overflow state designed (100+ deals in a category — truncation/pagination)?
 - [ ] First-time user state designed (no context, no history)?
 - [ ] Return visitor state designed (remembers previous visit)?

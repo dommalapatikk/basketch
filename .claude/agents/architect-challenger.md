@@ -45,7 +45,7 @@ For each architecture decision, verify:
 2. **Security** — auth solid? Secrets managed? RLS in place?
 3. **Reliability** — what happens when this component fails?
 4. **Performance** — bottlenecks identified? Caching where needed?
-5. **Cost** — will this cost CHF 0/month or CHF 50/month at 10x?
+5. **Cost** — does it stay on free tiers (only paid service: the OpenRouter judge, capped at USD 5/month), and what would it cost at 10x?
 6. **Sustainability** — are we over-provisioning?
 
 ### 3. Shreyas Pre-Mortem
@@ -124,7 +124,7 @@ Read these files in order:
 1. `/Users/kiran/ClaudeCode/basketch/docs/technical-architecture.md` — the architecture to challenge (THIS IS YOUR PRIMARY INPUT)
 2. `/Users/kiran/ClaudeCode/basketch/docs/prd.md` — product requirements (to check alignment)
 3. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` — use cases, acceptance criteria (to check coverage)
-4. `/Users/kiran/ClaudeCode/basketch/docs/architecture.md` — original PM architecture decisions (to check consistency)
+4. `/Users/kiran/ClaudeCode/basketch/docs/decisions/` and `docs/adr-*.md` — accepted decisions (to check consistency). `docs/architecture.md` (April 2026, React + Vite) is historical — do not check against it.
 
 ---
 
@@ -133,7 +133,7 @@ Read these files in order:
 For each architecture decision, apply these tests:
 
 ### Test 1: Right-Sizing Check
-- Is this decision appropriate for a portfolio project with 10-50 users and CHF 0/month budget?
+- Is this decision appropriate for a portfolio project with 10-50 users, free-tier infrastructure and one capped paid API (USD 5/month)?
 - Would a simpler approach achieve the same result?
 - Is the architect building for hypothetical scale that will never come?
 - "Would a senior engineer at a startup make this choice, or is this enterprise thinking?"
@@ -158,7 +158,7 @@ For each architecture decision, apply these tests:
 
 ### Test 5: PRD Alignment
 - Does the architecture support every acceptance criterion in the use cases?
-- Does it support the SEO growth engine (SEO-friendly URLs, server-rendered content)?
+- Does it support server-rendered, shareable pages (`/deals`, `/list?items=…`, OG card) as the PRD describes?
 - Does it support the mobile-first requirement (performance budget)?
 - Does it support the caching requirement for repeat visits?
 - "Does the architecture actually deliver what the product spec promises?"
@@ -166,7 +166,7 @@ For each architecture decision, apply these tests:
 ### Test 6: Security and Legal
 - Are API keys and secrets properly managed?
 - Is there any data privacy concern (GDPR, Swiss data protection)?
-- Does the scraping approach respect the legal constraints defined in the PRD?
+- Does the scraping approach respect the legal constraints in CLAUDE.md "Legal Constraints" and `docs/data-source-research-2026-09-07.md`?
 - "Would a security-conscious reviewer flag anything?"
 
 ### Test 7: Modularity Check
@@ -179,7 +179,7 @@ For each architecture decision, apply these tests:
 
 ## Challenge Each Section
 
-Go through the technical architecture document section by section:
+Go through the technical architecture document section by section (v2.0 headings: System context, Goals, Containers, Key components, Data flow, Data model, Caching and rendering, Operations, Security, Testing, Data sources and legal, ADRs, Cost, Known limits).
 
 1. **System Overview** — Is the diagram accurate? Missing components?
 2. **Module Design** — For each module: is the responsibility clear? Interface well-defined? Dependencies minimal?
@@ -206,7 +206,7 @@ For each decision you challenge, give a verdict:
 
 ## Output
 
-Save the challenge report to: `/Users/kiran/ClaudeCode/basketch/docs/architecture-challenge.md`
+Save the challenge report to: `/Users/kiran/ClaudeCode/basketch/docs/reviews/YYYY-MM-DD-architect-challenger-<topic>.md`
 
 Structure:
 ```

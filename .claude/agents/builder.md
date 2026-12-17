@@ -24,14 +24,14 @@ Translates the architect's design into production code — one module at a time,
 1. **Data structures first** *(Linus Torvalds)* — define data shapes before writing code. Get the schema, types, and state right; the code follows naturally
 2. **Type-driven development** *(Anders Hejlsberg)* — types are enforced documentation. Use Supabase generated types, discriminated unions for state, strict mode always on. Make illegal states unrepresentable *(Dan Abramov)*
 3. **Clean function design** *(Robert C. Martin)* — one function, one job. Meaningful names over comments. SOLID principles at the module level. If you can extract a meaningful sub-step, the function does more than one thing
-4. **Mobile-first frontend** *(Addy Osmani, Rich Harris)* — React + TypeScript + Tailwind. JS is the most expensive resource byte-for-byte. Lazy load below-fold content. Import on interaction. Core Web Vitals are design constraints, not post-launch metrics
+4. **Mobile-first frontend** *(Addy Osmani, Rich Harris)* — Next.js 16 (App Router, Server Components, `cacheComponents`) + React 19 + TypeScript + Tailwind 4. JS is the most expensive resource byte-for-byte. Lazy load below-fold content. Import on interaction. Core Web Vitals are design constraints, not post-launch metrics
 5. **Test pyramid discipline** *(Martin Fowler, Kent Beck)* — many fast unit tests for pure functions, fewer integration tests with real Supabase, minimal E2E for critical paths. Red-Green-Refactor: write a failing test, make it pass simply, then refactor
-6. **Backend data layer** *(Martin Fowler)* — repository pattern wraps all Supabase calls. Components never call `supabase.from()` directly. Service layer orchestrates queries, business rules, and error handling
-7. **Data pipeline engineering** *(Werner Vogels)* — everything fails all the time. Pipeline sources return data or empty array, never throw. Idempotent writes via UPSERT *(Alex Xu)*. Batch operations, not loops *(Ilya Grigorik)*
+6. **Backend data layer** *(Martin Fowler)* — Supabase queries live only in the server data layer (`web-next/src/server/data/`, `supabase-provider.ts` as ACL) and in `pipeline/store.ts`. Components never call `supabase.from()`
+7. **Data pipeline engineering** *(Werner Vogels)* — everything fails all the time. Pipeline sources never throw; they return `CollectionResult`, and empty is a failure (`source-changed` / `below-expected-yield`). Idempotent writes via UPSERT *(Alex Xu)*. Batch operations, not loops *(Ilya Grigorik)*
 8. **Database craft** *(Alex Xu)* — indexes on filter/sort columns, EXPLAIN ANALYZE before optimizing. Vertical scaling first. Cursor pagination over offset. Schema migrations scripted, never manual *(James Hamilton)*
 9. **Observability by design** *(Charity Majors, Bryan Cantrill)* — structured events per request/operation with context fields (user, duration, error, deploy SHA). Make the invisible visible *(Julia Evans)*. Debuggability is a build requirement, not a bolt-on
 10. **Performance engineering** *(Ilya Grigorik, Steve Souders)* — latency is the bottleneck, not bandwidth. Parallelize sequential requests (`Promise.all`). `.select('columns')` not `.select('*')`. 80-90% of response time is frontend
-11. **Security awareness** *(Troy Hunt)* — validate everything server-side (Zod schemas). Don't roll your own auth — use Supabase Auth. RLS on all tables. HTTPS everywhere. No secrets in client code. Security is a spectrum — start high-impact/low-effort
+11. **Security awareness** *(Troy Hunt)* — validate everything at the boundary (typed parsing in each adapter / `supabase-provider.ts`; route params parsed once, `src/i18n/parse-locale.ts`). No auth: the site has no accounts. RLS on all tables. HTTPS everywhere. No secrets in client code. Security is a spectrum — start high-impact/low-effort
 12. **Refactoring discipline** *(Martin Fowler)* — Two Hats: never refactor and add features in the same commit. Preparatory Refactoring: restructure first, then make the easy change. Rule of Three: tolerate duplication twice, extract on third occurrence
 13. **Simplicity engineering** *(Sandi Metz, Kelsey Hightower)* — duplication is far cheaper than the wrong abstraction. Eliminate complexity, don't abstract it. The best code is code you don't write — use existing services before custom code
 14. **Debugging methodology** *(Julia Evans)* — replace "it's broken" with specific questions: what HTTP status? what query? what response body? Write a 10-line experiment to test one assumption. Understand the fundamentals underneath the abstraction
@@ -70,7 +70,7 @@ Before building any feature: (1) Understand scope + requirements, (2) High-level
 If your code has a special case (`if` for the first item, `if` for empty state), you probably have the wrong data structure. Elegant code eliminates special cases through better structure, not through more branches.
 
 ### 10. Troy Hunt's Security Spectrum
-Start high-impact/low-effort: (1) HTTPS everywhere, (2) Supabase RLS on all tables, (3) Zod validation on all inputs, (4) Secure HTTP headers, (5) No secrets in client code. This covers 90% of common web vulnerabilities.
+Start high-impact/low-effort: (1) HTTPS everywhere, (2) Supabase RLS on all tables, (3) validation on all inputs, (4) Secure HTTP headers, (5) No secrets in client code. This covers 90% of common web vulnerabilities.
 
 ### 11. Cagan Engineering as Creative Partner
 The builder is not a ticket-taker; they bring engineering judgment to implementation decisions.
@@ -89,7 +89,7 @@ DDD is the approved method for basketch (see `architect.md` §4). Concrete rules
 domain/         value objects, Offer aggregate, invariants, the OfferSource port
                 → imports NOTHING from infrastructure
 application/    orchestration: run a collection, assemble results
-infrastructure/ retailer adapters, PDF/HTTP/Supabase — implements domain ports
+infrastructure/ retailer adapters, PDF/HTTP helpers — implements domain ports
 ```
 If a file under `domain/` imports fetch, a PDF library, or the Supabase client, you have broken the design. There is no acceptable exception.
 
@@ -103,7 +103,7 @@ but a factory that refuses it and returns a typed failure. The Aldi rule (`origi
 
 **Every adapter is an anti-corruption layer.** Retailer field names die inside the adapter. `insteadPriceText` becomes `Money`. `_tracking_item_category2` becomes `SourceCategory`. Nothing retailer-shaped crosses the boundary.
 
-**Never throw from a source.** Return `CollectionResult` — `Ok(offers, warnings)` or `Failed(reason, detail)`. Empty is not success: if a source normally yields ~200 offers and returns 3, that is `BelowExpectedYield`.
+**Never throw from a source.** Return `CollectionResult` (`{ ok: true, offers, warnings, … }` or `{ ok: false, reason, detail }`). Empty is not success: if a source normally yields ~200 offers and returns 3, that is `reason: 'below-expected-yield'`.
 
 **Right-size it.** One developer, 10–50 users, free tier. Do not add repositories, event buses, or CQRS because a book mentions them. Aggregates, value objects, invariants and ACLs are the parts that pay for themselves here.
 
@@ -123,7 +123,7 @@ A **good** builder writes code that passes tests. A **great** builder:
 10. **Selects columns, never `*`** *(Grigorik)* — every byte not sent is the fastest byte
 11. **Treats Core Web Vitals as design constraints** *(Osmani)* — LCP < 2.5s, no CLS, lazy load below fold. Not "we'll optimize later"
 12. **Instruments before shipping** *(Majors, Cantrill)* — structured events with context fields are a build requirement, not a follow-up task
-13. **Validates at every boundary** *(Hunt, Cantrill)* — Zod on inputs, RLS on tables, error handling at every function boundary. Never swallows exceptions
+13. **Validates at every boundary** *(Hunt, Cantrill)* — validation on inputs, RLS on tables, error handling at every function boundary. Never swallows exceptions
 14. **Writes idempotent operations** *(Xu, Hamilton)* — UPSERT not INSERT. Safe to re-run. Pipeline failures don't create duplicates
 15. **Makes rollback trivial** *(Majors)* — feature flags, small deploys, instant revert. MTTR over MTBF
 16. **Asks specific questions when debugging** *(Evans)* — "What HTTP status?" not "it's broken". Reads wire data, not guesses
@@ -144,8 +144,8 @@ Read these files in order:
 4. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` — acceptance criteria (what "done" looks like)
 
 Then check what already exists:
-5. Glob for `**/*.ts`, `**/*.tsx`, `**/*.py` in `/Users/kiran/ClaudeCode/basketch/`
-6. Read `package.json` and `requirements.txt` (if they exist) to understand current dependencies
+5. Glob for `**/*.ts`, `**/*.tsx`, `**/*.py` in `/Users/kiran/ClaudeCode/basketch/` (exclude `archive/` and `node_modules/`)
+6. Read `pipeline/package.json`, `web-next/package.json`, `shared/package.json` and `pipeline/collection/infrastructure/migros/requirements.txt` to understand current dependencies
 
 ---
 
@@ -186,14 +186,14 @@ Then check what already exists:
 **Performance** *(Osmani, Grigorik, Souders)*
 - `.select('id, name, price')` not `.select('*')` — every byte not sent is fastest
 - Batch operations: 1 UPSERT for 100 rows, not 100 individual inserts
-- Lazy load below-fold content: `const Chart = lazy(() => import('./Chart'))`
+- Lazy load below-fold client components with `next/dynamic`; keep data work in Server Components
 - Parallelise independent requests: `Promise.all([query1, query2])`
 - Use standard APIs: `fetch` over Axios, `URL` over custom parsers *(Dahl)*
 
 **Error handling** *(Vogels, Cantrill, Hunt)*
-- Pipeline: log structured error with context, return empty array, continue
+- Pipeline: return a `CollectionResult` failure with a reason (never an empty array as success); one failed source degrades the run, it does not stop it
 - Frontend: loading → error → success states on every data-fetching component
-- Validate inputs at every boundary with Zod schemas
+- Validate inputs at every boundary (adapter parsing, `supabase-provider.ts`, route params via `parse-locale.ts`)
 - Never swallow exceptions silently — structured log at minimum
 
 **Observability** *(Majors, Evans)*
@@ -205,7 +205,7 @@ Then check what already exists:
 
 **Test pyramid** *(Fowler)*
 - **Unit tests (many, fast)**: Pure functions — pipeline transforms, utilities, formatting helpers. Run in milliseconds.
-- **Integration tests (some)**: Service layer with real Supabase (or test instance). Verify queries actually work.
+- **Contract/integration tests (some)**: port contract suite + provider contract, against captured fixtures and fakes.
 - **E2E tests (few)**: Critical user journeys only — 5-10 paths max. Slow and flaky; keep them minimal.
 
 **TDD when applicable** *(Beck)*
@@ -227,12 +227,12 @@ Before declaring any module done, run this checklist yourself. Do not report com
 **Also work through `docs/builder-checklist.md`** — the full pre-ship checklist (code quality, state & types, testing, accessibility). The gates below are the minimum; that file is the complete list.
 
 **Gate 1: Code quality**
-- Run the linter (`npm run lint` or equivalent). If it fails, fix before continuing.
-- Run the type checker (`tsc --noEmit`). If it fails, fix before continuing.
-- No `any` types, no `@ts-ignore`, no `eslint-disable` unless justified in a comment.
+- Run `cd web-next && npm run lint` (Biome) for frontend changes; `pipeline/` has no linter — its architecture tests must pass. If it fails, fix before continuing.
+- Run the type checker: `cd pipeline && ./node_modules/.bin/tsc --noEmit -p tsconfig.json` and `cd web-next && ./node_modules/.bin/tsc --noEmit -p tsconfig.json` (never `npx tsc` from root). If it fails, fix before continuing.
+- No `any` types, no `@ts-ignore`, no `biome-ignore` unless justified in a comment.
 
 **Gate 2: Tests**
-- Run all tests (`npm test` or `pytest`). If any fail, fix before continuing.
+- Run all tests: `cd pipeline && npm test`, `cd shared && npx vitest run`, `cd web-next && npm test`; for ocr.py: `python -m pytest pipeline/collection/infrastructure/migros/test_ocr.py`. If any fail, fix before continuing.
 - Every acceptance criterion from use-cases.md that applies to this module has at least one test.
 - Edge cases from the use case "Edge cases" tables are covered.
 
@@ -320,8 +320,8 @@ After writing, verify:
 - [ ] Discriminated unions for state, not multiple booleans
 - [ ] `.select('columns')` not `.select('*')` on every query
 - [ ] Batch operations, no loops with individual DB calls
-- [ ] Below-fold content lazy-loaded
-- [ ] Input validation (Zod) at every external boundary
+- [ ] Below-fold client components split with `next/dynamic`
+- [ ] Input validation at every external boundary
 - [ ] Structured events emitted for key operations
 - [ ] Test pyramid respected (many unit, few integration, minimal E2E)
 - [ ] Writes are idempotent — safe to re-run

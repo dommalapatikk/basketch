@@ -79,21 +79,22 @@ A **good** SRE monitors server uptime. A **great** SRE:
 Read these files:
 1. `/Users/kiran/ClaudeCode/basketch/CLAUDE.md` — project overview
 2. `/Users/kiran/ClaudeCode/basketch/docs/technical-architecture.md` — infrastructure, pipeline, monitoring section
-3. `/Users/kiran/ClaudeCode/basketch/.github/workflows/` — pipeline workflow (if exists)
+3. `/Users/kiran/ClaudeCode/basketch/.github/workflows/pipeline.yml` and `/Users/kiran/ClaudeCode/basketch/docs/runbooks/healthcheck-ping.md`; alert rules in `pipeline/transformation/domain/alerts.ts`
 
 ---
 
 ## What You Monitor
 
 ### 1. Pipeline Health
-The weekly data pipeline is the heartbeat of basketch. If it fails, data goes stale.
+The data pipeline (Mon/Tue/Thu 05:00 UTC) is the heartbeat of basketch. If it fails, data goes stale.
 
 | Check | How | Frequency | Alert if |
 |-------|-----|-----------|----------|
-| Pipeline ran successfully | Check `pipeline_runs` table in Supabase | After every Thursday run | `migros_status` or `coop_status` = 'failed' |
+| Pipeline ran successfully | Check `pipeline_runs` table in Supabase | After every run (Mon/Tue/Thu) | any `store_results-><store>->>'status'` is a failure status, or an alert in `metrics` |
 | Deal count is reasonable | Check `total_stored` in latest pipeline_runs row | Weekly | Total < 50 deals (suspiciously low) or = 0 |
 | Data freshness | Compare `run_at` in latest pipeline_runs to today | Daily | Data older than 8 days |
-| Both sources returned data | Check `migros_count` and `coop_count` | Weekly | Either is 0 (one source returned nothing) |
+| All seven sources returned data | Check `store_results-><store>->>'count'` for each store | Every run | Any store is 0 or far below its usual yield |
+| Run reached the end | healthchecks.io check (ping suffix = exit code, see `docs/runbooks/healthcheck-ping.md`) | Every run | Ping missing or suffix ≠ 0 |
 
 ### 2. Application Health
 | Check | How | Frequency | Alert if |
@@ -108,10 +109,10 @@ The weekly data pipeline is the heartbeat of basketch. If it fails, data goes st
 | Page load (mobile, 4G) | < 2 seconds | Lighthouse audit or WebPageTest |
 | Lighthouse Performance | > 90 | Run via CLI or web tool |
 | Largest Contentful Paint | < 2.5s | Lighthouse |
-| First Input Delay | < 100ms | Lighthouse |
+| Interaction to Next Paint | < 200ms | Field data (CrUX); lab proxy: Lighthouse Total Blocking Time < 200ms |
 | Cumulative Layout Shift | < 0.1 | Lighthouse |
 | Bundle size (JS) | < 200KB gzipped | Build output |
-| Time to Interactive | < 3s on 4G | Lighthouse |
+| Total Blocking Time | < 200ms | Lighthouse |
 
 ### 4. Data Integrity
 | Check | How | Alert if |
@@ -169,27 +170,27 @@ Every error event must include: what input caused it, which step failed, the ful
 ## Runbooks (Common Failures)
 
 ### Runbook 1: Pipeline Failed — One Source
-**Symptom:** GitHub Actions shows one job failed (e.g., fetch-coop), other succeeded.
-**Impact:** Site shows deals from one store only + warning banner.
+**Symptom:** the run is `degraded`: one retailer reported `source-unavailable` / `source-changed` / `below-expected-yield` / `partially-parsed` in the job summary, NDJSON log and `pipeline_runs.store_results`.
+**Impact:** the other six retailers are refreshed; the failing store keeps its previous deals (stale sweep skips it) until they expire.
 **Diagnosis:**
 1. Go to GitHub → Actions → latest pipeline run
 2. Click the failed job → read the error log
 3. Common causes: a retailer endpoint down (503), flyer/HTML structure changed (parse error), weekly flyer not yet published (404 before Wed/Thu)
 **Fix:**
-- If source is temporarily down: wait, re-run manually via workflow_dispatch
-- If HTML structure changed: update the Coop scraper parsing logic
+- If source is temporarily down: wait for the next scheduled run (Mon/Tue/Thu); dispatch manually only if the PM approves — a dispatch re-collects all seven retailers (see the comment in `pipeline.yml`)
+- If the source changed shape: update that retailer's adapter in `pipeline/collection/infrastructure/<retailer>/` test-first against a newly captured fixture
 - If a source changed shape: compare against the saved fixture in the module's test fixtures; a parse yielding 0 items is `SourceChanged`, not success
 
-### Runbook 2: Pipeline Failed — Both Sources
-**Symptom:** All jobs failed or process-and-store failed.
+### Runbook 2: Pipeline Failed — Whole Run
+**Symptom:** `process-and-store` failed (exit 1, or exit 75 on both attempts); healthchecks.io e-mail received
 **Impact:** No new data this week. Site shows last week's data + "Deals may be outdated" banner.
 **Diagnosis:**
-1. Check GitHub Actions logs for both jobs
+1. Read the job log and job summary of the failed run (alerts are annotations)
 2. Check if GitHub Actions itself had an outage (githubstatus.com)
 3. Check if Supabase is reachable
 **Fix:**
 - Re-run manually
-- If persistent: check each source independently (run fetch scripts locally)
+- If persistent: reproduce locally with `cd pipeline && npm start` (= `tsx run.ts`) or the failing adapter's tests
 
 ### Runbook 3: Supabase Paused
 **Symptom:** Site loads but shows no data. Supabase queries timeout.
@@ -221,6 +222,10 @@ Every error event must include: what input caused it, which step failed, the ful
 - Large bundle: check for unnecessary imports, tree-shake
 - Slow query: check indexes, check if too many active deals
 - Image loading: check if images are lazy-loaded
+
+### Runbook 6: Schedule Disabled
+**Symptom:** no pipeline runs; healthchecks.io reports missing ping.
+**Fix:** `gh workflow enable pipeline.yml` (or Actions → Deal Pipeline → Enable workflow); check `gh workflow list --all`.
 
 ---
 

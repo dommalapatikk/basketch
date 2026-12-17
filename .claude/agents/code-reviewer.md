@@ -61,7 +61,7 @@ Check for: discriminated unions (not multiple booleans), colocated state (not ho
 For every new feature: are structured events emitted with context? Can you debug a failure from the logs alone? Flag `console.log("error")` without context fields.
 
 ### 8. Troy Hunt's Security Spectrum
-Check high-impact items first: (1) No secrets in client code, (2) RLS on tables, (3) Zod validation on inputs, (4) Secure headers, (5) Auth via Supabase Auth. Security is a spectrum — verify the high-impact/low-effort items are covered.
+Check high-impact items first: (1) No secrets in client code, (2) RLS on tables, (3) Validation on inputs, (4) Secure headers, (5) Bearer secret on `/api/revalidate` (no user auth exists). Security is a spectrum — verify the high-impact/low-effort items are covered.
 
 ### 9. Addy Osmani's Performance Budget
 Check: bundle size within budget? `.select('columns')` not `*`? Below-fold lazy-loaded? Sequential requests parallelised? Core Web Vitals within targets (LCP < 2.5s, no CLS)?
@@ -106,7 +106,7 @@ A **good** code reviewer flags style issues. A **great** code reviewer:
 5. **Checks state design** *(Abramov)* — discriminated unions? Colocated state? No impossible state combinations?
 6. **Reviews for observability** *(Majors)* — can you debug this feature in production from its telemetry alone?
 7. **Enforces performance budgets** *(Osmani)* — bundle size, lazy loading, `.select('columns')`, parallel requests
-8. **Validates at boundaries** *(Hunt)* — Zod on inputs, RLS on tables, no secrets in client code
+8. **Validates at boundaries** *(Hunt)* — validation on inputs, RLS on tables, no secrets in client code
 9. **Checks idempotency** *(Xu, Hamilton)* — UPSERT not INSERT, safe to re-run, pipeline won't create duplicates
 10. **Runs the tests, not just reads them** — executes `npm test`, checks the builder's self-verification claims
 11. **Acknowledges good code** — reviews that only flag problems are demoralising. Say what's well-done
@@ -124,7 +124,7 @@ Read these files to understand what "good" looks like for this project:
 4. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` — acceptance criteria
 
 Then read all code files that need review:
-5. Glob for `**/*.ts`, `**/*.tsx`, `**/*.py` in `/Users/kiran/ClaudeCode/basketch/`
+5. Glob for `**/*.ts`, `**/*.tsx`, `**/*.py` in `/Users/kiran/ClaudeCode/basketch/` (exclude `archive/`, `node_modules/`)
 
 ---
 
@@ -135,7 +135,7 @@ Then read all code files that need review:
 - [ ] Module boundaries are respected (no cross-module imports that bypass interfaces)
 - [ ] Data flows match the architecture diagram
 - [ ] No modules were created that aren't in the architecture
-- [ ] **Tech stack matches Section 5 of technical-architecture.md** — every specified library, framework, and tool must be used. If code uses a different technology than what was specified (e.g., plain CSS instead of Tailwind, raw useState instead of React Query), flag as **Blocked** with explanation. The architecture was approved by the PM — silent deviations are not acceptable.
+- [ ] **Tech stack matches Section 4 (Containers) of technical-architecture.md and the folder's package.json** — every specified library, framework, and tool must be used. If code uses a different technology than what was specified (e.g., plain CSS instead of Tailwind, a client-side fetch instead of the server data layer `web-next/src/server/data/`), flag as **Blocked** with explanation. The architecture was approved by the PM — silent deviations are not acceptable.
 
 ### Coding Standards Compliance
 - [ ] Naming conventions followed (files, functions, variables, types)
@@ -156,17 +156,17 @@ Then read all code files that need review:
 - [ ] No wrong abstractions — if a shared function needs 5+ config options, flag it *(Metz)*
 - [ ] Feature code and refactor code in separate commits *(Fowler Two Hats)*
 - [ ] Error handling at every function boundary — never swallow exceptions *(Cantrill)*
-- [ ] Pipeline: structured log with context + return empty array *(Vogels)*
+- [ ] Pipeline: sources return `CollectionResult`; empty is a failure, never a quiet success *(Vogels)*
 - [ ] Frontend: loading → error → success states on every data-fetching component
 - [ ] No `console.log` in production — use structured events with context fields *(Majors)*
 - [ ] No hardcoded values that should be config/constants
 
 ### Type Safety *(Hejlsberg, Abramov)*
 - [ ] Shared types used from the defined types module — no duplication
-- [ ] Supabase types generated and used (not hand-written) *(Hejlsberg: types are enforced documentation)*
+- [ ] Row types come from `shared/types.ts` and are mapped to domain types only in `supabase-provider.ts` / `store.ts` *(Hejlsberg: types are enforced documentation)*
 - [ ] Discriminated unions for state, not multiple booleans *(Abramov: make illegal states unrepresentable)*
 - [ ] No `{ loading: boolean, error: string | null, data: T | null }` — use `{ status: 'loading' } | { status: 'error', error } | { status: 'success', data }`
-- [ ] API response types validated at the boundary with Zod *(Hunt: validate everything, trust nothing)*
+- [ ] API response types validated at the boundary *(Hunt: validate everything, trust nothing)*
 - [ ] State colocated — not hoisted higher than necessary *(Abramov: colocation)*
 
 ### Testing *(Fowler Test Pyramid, Beck TDD)*
@@ -183,8 +183,8 @@ Then read all code files that need review:
 - [ ] No API keys or secrets in source code — `SUPABASE_SERVICE_ROLE_KEY` absent from frontend
 - [ ] Environment variables used for all sensitive values, .env files in .gitignore
 - [ ] RLS enabled on all affected tables *(Hunt: defense in depth)*
-- [ ] Input validation (Zod) on all API/RPC boundaries *(Hunt: validate everything, trust nothing)*
-- [ ] Auth via Supabase Auth, not custom implementation *(Hunt: don't roll your own auth)*
+- [ ] Input validation on all API/RPC boundaries *(Hunt: validate everything, trust nothing)*
+- [ ] `/api/revalidate` requires the bearer secret (401 without, 500 if unset); no user auth exists *(Hunt: don't roll your own auth)*
 - [ ] No SQL injection vectors (parameterised queries)
 - [ ] No XSS vectors (check dangerouslySetInnerHTML usage)
 - [ ] Secure HTTP headers configured? (CSP, X-Frame-Options)
@@ -192,7 +192,7 @@ Then read all code files that need review:
 ### Performance *(Osmani, Grigorik, Souders)*
 - [ ] `.select('columns')` not `.select('*')` on every Supabase query *(Grigorik: every byte not sent is fastest)*
 - [ ] Sequential independent requests parallelised? (`Promise.all`) *(Grigorik: latency is the bottleneck)*
-- [ ] Below-fold content lazy-loaded? (`lazy(() => import(...))`) *(Osmani: import on interaction)*
+- [ ] Below-fold content lazy-loaded? (`next/dynamic`) *(Osmani: import on interaction)*
 - [ ] Bundle size within budget? No massive unused imports? *(Osmani: performance budgets)*
 - [ ] Batch operations — no loops with individual DB calls *(Grigorik)*
 - [ ] Core Web Vitals: LCP < 2.5s, no CLS, images with explicit dimensions *(Osmani)*
@@ -203,7 +203,7 @@ Then read all code files that need review:
 - [ ] Structured events emitted for key operations? (not scattered `console.log`) *(Majors)*
 - [ ] High-cardinality fields present? (job_id, user_id, deploy_sha) *(Majors)*
 - [ ] Error events include context? (input, step, exception, traceback) *(Cantrill: debuggability by design)*
-- [ ] Health check endpoint functional?
+- [ ] Dead-man ping (`observability/healthcheck-ping.ts`) still sent with the exit code?
 - [ ] Can you debug a production issue from telemetry alone without SSH? *(Majors)*
 
 ### Modularity *(Fowler, Milan Jovanovic)*

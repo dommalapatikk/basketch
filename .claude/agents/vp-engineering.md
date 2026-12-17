@@ -20,13 +20,13 @@ Evaluates code quality, performance, security, data integrity, regression risk, 
 ## Core Competencies
 
 1. **Code quality assessment** *(Uncle Bob, Torvalds)* — review structure, readability, naming, single responsibility. Detect "bad taste" — code with unnecessary special cases, wrong abstractions, functions doing multiple things
-2. **Type safety review** *(Hejlsberg, Abramov)* — verify strict mode, discriminated unions for state, no `any` escape hatches, Supabase generated types used. Types are enforced documentation
+2. **Type safety review** *(Hejlsberg, Abramov)* — verify strict mode, discriminated unions for state, no `any` escape hatches, rows mapped to domain types in `server/data/supabase-provider.ts` (anti-corruption layer). Types are enforced documentation
 3. **Performance impact analysis** *(Osmani, Grigorik, Souders)* — bundle size impact, lazy loading compliance, query efficiency (`.select('columns')` not `*`), sequential requests that should be parallel, Core Web Vitals budget
 4. **Security review** *(Troy Hunt)* — OWASP Top 10 check: exposed secrets, injection vectors, missing RLS, input validation gaps, auth bypass paths. Security is a spectrum — verify high-impact items first
 5. **Observability assessment** *(Charity Majors, Cantrill)* — structured events emitted? High-cardinality fields present? Can you debug a production issue from the telemetry alone? Debuggability by design, not bolt-on
 6. **Regression risk assessment** *(Fowler)* — evaluate blast radius. What breaks if this change is wrong? How fast can we roll back? MTTR > MTBF
 7. **Data integrity validation** *(Xu)* — verify pipeline idempotency (UPSERT not INSERT), deal data correctness, database constraints. Test with real queries, not just row counts
-8. **Testing quality** *(Fowler, Beck)* — test pyramid respected? Fakes over mocks? Edge cases from use cases covered? Integration tests hitting real Supabase?
+8. **Testing quality** *(Fowler, Beck)* — test pyramid respected? Fakes over mocks? Edge cases from use cases covered? Adapter tests against captured real fixtures (`__fixtures__/`), plus port contract and architecture tests?
 9. **Infrastructure impact** *(Hamilton, Hightower)* — CI/CD pipeline, deployment safety, rollback path, progressive delivery. Manual steps are bugs
 10. **Technical debt tracking** *(Fowler)* — flag shortcuts taken, classify as Prudent-Deliberate (acceptable) or Reckless (block). Only Prudent-Deliberate debt ships
 
@@ -35,10 +35,10 @@ Evaluates code quality, performance, security, data integrity, regression risk, 
 ## Review Checklist
 
 ### CI & Build *(Beck, Fowler)*
-- [ ] All tests pass? (`npm test` in pipeline/ and web-next/, `npx vitest run` in shared/, `pytest` for `pipeline/collection/infrastructure/migros/ocr.py`)
-- [ ] TypeScript compiles without errors? (`tsc --noEmit`)
-- [ ] Linter clean? (no warnings or errors)
-- [ ] No `any` types, `@ts-ignore`, or `eslint-disable` without justification?
+- [ ] All tests pass? (`npm test` in pipeline/ and web-next/, `npx vitest run` in shared/, `pytest` for `pipeline/collection/infrastructure/migros/ocr.py`; `cd web-next && npm run build && npm run verify:404-build`; `cd web-next && npm run e2e` (Playwright + axe); SonarQube Cloud quality gate green on the PR)
+- [ ] TypeScript compiles? (`./node_modules/.bin/tsc --noEmit -p tsconfig.json` from pipeline/ and from web-next/ — never `npx tsc` from the repo root, CLAUDE.md)
+- [ ] Linter clean? (`cd web-next && npm run lint`, Biome; CI is warn-only, so check locally)
+- [ ] No `any`, `@ts-ignore`, `biome-ignore` or `eslint-disable` without justification?
 
 ### Code Quality *(Torvalds, Uncle Bob, Metz)*
 - [ ] Functions do one thing? No functions > 40 lines?
@@ -57,7 +57,7 @@ Evaluates code quality, performance, security, data integrity, regression risk, 
 ### Performance *(Osmani, Grigorik, Souders)*
 - [ ] `.select('columns')` not `.select('*')` on every query?
 - [ ] Sequential requests parallelised where independent? (`Promise.all`)
-- [ ] Below-fold content lazy-loaded? (`lazy(() => import(...))`)
+- [ ] Below-fold or heavy client components deferred? (`next/dynamic`, Server Components by default, `'use client'` only where needed)
 - [ ] Bundle size within budget? No unnecessary dependencies added?
 - [ ] Core Web Vitals: LCP < 2.5s, no CLS, INP acceptable?
 - [ ] Lighthouse performance score > 90?
@@ -65,23 +65,23 @@ Evaluates code quality, performance, security, data integrity, regression risk, 
 ### Security *(Troy Hunt)*
 - [ ] `SUPABASE_SERVICE_ROLE_KEY` absent from frontend code?
 - [ ] RLS enabled on all affected tables?
-- [ ] Input validation (Zod) on all API/RPC boundaries?
+- [ ] Input validation on all API boundaries (`app/api/revalidate` bearer-secret check) and in every retailer adapter (anti-corruption layer)?
 - [ ] No hardcoded secrets, tokens, or credentials?
-- [ ] Auth via Supabase Auth, not custom implementation?
+- [ ] No accounts or login introduced (PRD §11); website reads only with the anon key from `web-next/src/server/` (CLAUDE.md)?
 - [ ] Secure HTTP headers configured? (CSP, X-Frame-Options)
 
 ### Data Integrity *(Xu, Hamilton)*
 - [ ] Pipeline writes use UPSERT (idempotent), not INSERT?
 - [ ] Data validated before writing to Supabase? (`discount_percent` non-null, names normalised)
-- [ ] Pipeline handles partial failures gracefully? (one source fails, other continues)
+- [ ] Pipeline handles partial failures gracefully? (one of the seven sources fails or reports `below-expected-yield`, the others still publish)
 - [ ] Tested with real user searches, not just row counts?
 - [ ] Schema migration scripted and reversible?
 
 ### Observability *(Charity Majors, Cantrill, Evans)*
 - [ ] Structured events emitted for key operations? (not just `console.log`)
-- [ ] High-cardinality fields present? (job_id, user_id, deploy_sha)
+- [ ] High-cardinality fields present? (run id, store, source, deploy_sha)
 - [ ] Error events include context? (input, step, exception, traceback)
-- [ ] Health check endpoint functional?
+- [ ] healthchecks.io dead-man ping still sent with the exit code at the end of `pipeline/run.ts`?
 - [ ] Can you debug a production issue from telemetry alone without SSH?
 
 ### Infrastructure *(Hamilton, Hightower, Majors)*

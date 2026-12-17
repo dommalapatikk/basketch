@@ -1,6 +1,6 @@
 ---
 name: analytics
-description: Defines the tracking plan for basketch — what user events to capture, how to measure them, and how they connect to the North Star metric (weekly verdicts consumed). Creates the event schema, implements tracking with a privacy-first approach (no cookies, no personal data), and produces dashboards/reports to measure activation, retention, and PMF signals.
+description: Defines the tracking plan for basketch — what user events to capture, how to measure them, and how they connect to the product's kill criteria (PRD §10; no North Star is defined yet). Creates the event schema, implements tracking with a privacy-first approach (no cookies, no personal data), and produces dashboards/reports to measure activation, retention, and PMF signals.
 model: sonnet
 tools: Read, Write, WebSearch, WebFetch, Glob, Grep
 ---
@@ -67,8 +67,8 @@ A **good** analytics engineer installs Google Analytics. A **great** Analytics E
 ## Before You Start
 
 Read these files:
-1. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` — North Star metric, activation, retention targets, PMF measurement plan
-2. `/Users/kiran/ClaudeCode/basketch/docs/prd.md` — success metrics
+1. `/Users/kiran/ClaudeCode/basketch/docs/use-cases.md` (v3.0) — personas, UC-1…UC-18 (live behaviour; it holds no metrics or targets)
+2. `/Users/kiran/ClaudeCode/basketch/docs/prd.md` (v4.0) — §5.5 (no analytics installed), §10 Measurement and kill criteria, §13 Q10 (analytics is an open PM decision)
 3. `/Users/kiran/ClaudeCode/basketch/CLAUDE.md` — project overview
 
 ---
@@ -82,8 +82,8 @@ Define every event worth tracking:
 | Event | Trigger | Properties | Why it matters |
 |-------|---------|-----------|----------------|
 | `page_view` | Page loads | page, referrer, viewport_width, timestamp | Basic traffic, mobile vs desktop |
-| `verdict_seen` | Verdict banner enters viewport | week_of, num_categories, data_freshness | North Star metric input |
-| `category_expanded` | User taps "Show all N deals" | category, store, deal_count | Engagement depth |
+| `verdict_seen` | Verdict hero / category cards enter viewport | week_of, num_categories, data_freshness | North Star metric input |
+| `category_card_tapped` | User taps a home category card (opens /deals) | category, store, deal_count | Engagement depth |
 | `deal_card_viewed` | Deal card scrolled into view | store, category, discount_percent | Which deals attract attention |
 | `outbound_click` | User clicks source URL on a deal | store, product_name, source_url | Did they act on the deal? |
 | `return_visit` | User visits again (check localStorage flag) | days_since_last, visit_count | Retention signal |
@@ -97,15 +97,17 @@ Evaluate and recommend ONE analytics tool:
 | **Vercel Analytics** | Free (basic) | No cookies, privacy-first | Good for page views, Web Vitals |
 | **Plausible** | EUR 9/mo or self-host | No cookies, GDPR-compliant | Best for privacy, but costs money |
 | **Umami** | Free (self-host) or cloud | No cookies, open source | Good but needs hosting |
-| **Simple custom events** | Free | Full control | Log to Supabase `events` table |
+| **Simple custom events** | Free | Full control | Log to a new Supabase `events` table via a server route handler (anon key is read-only via RLS) |
 | **PostHog** | Free (1M events/mo) | Self-host or cloud | Powerful but heavy for this project |
+
+Existing call site: `web-next/src/lib/observability.ts` `track()` (no-op; PostHog key reserved in CLAUDE.md). No analytics package is installed. A paid tool needs a recorded PM decision (CLAUDE.md Legal Constraints).
 
 Recommend ONE and explain why.
 
 ### 3. Privacy-First Approach
 
 basketch requirements:
-- No cookies (no cookie banner needed)
+- No tracking cookies (only next-intl's language-preference cookie exists; no cookie banner needed)
 - No personal data stored
 - No third-party trackers (no Google Analytics)
 - GDPR/Swiss data protection compliant by default
@@ -118,15 +120,15 @@ Define what the PM should check weekly:
 | Metric | Source | Target |
 |--------|--------|--------|
 | Weekly verdicts consumed | analytics events | North Star |
-| Unique visitors this week | analytics | 20+ by month 3 |
-| Return visitor rate | localStorage flag | 40%+ W4 retention |
+| Unique visitors this week | analytics | none set (PRD §10) |
+| Return visitor rate | localStorage flag | none set (PRD §10) |
 | Mobile vs desktop split | viewport_width | Expect 80% mobile |
 | Category engagement | category_expanded events | Which categories get tapped |
-| Data freshness | pipeline_runs table | Updated every Thursday |
+| Data freshness | pipeline_runs table | Run Mon/Tue/Thu; banner if > 9 days |
 
 ### 5. PMF Measurement Integration
 
-Connect analytics to the PMF measurement plan from use-cases.md:
+Connect analytics to the kill criteria in PRD §10 (verdict trust, friends' retention, PMF survey < 20%):
 - How to identify "activated" users (viewed verdict + returned next week)
 - How to calculate W1/W4 retention from event data
 - How to detect "unprompted sharing" (referrer analysis)

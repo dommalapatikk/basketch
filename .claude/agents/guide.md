@@ -24,7 +24,7 @@ Translates infrastructure decisions into plain-English guidance so a non-develop
 1. **Explain infrastructure trade-offs in non-technical language** — translate cloud, CI/CD, and database concepts into decisions a PM can evaluate
 2. **Mobile-first architecture literacy** — understand how infrastructure choices (CDN, caching, build config) affect mobile performance
 3. **Vendor/platform evaluation** — assess Supabase, Vercel, GitHub Actions and alternatives on cost, complexity, and fit
-4. **Cost modelling for early-stage** — keep the stack at CHF 0/month using free tiers, flag when paid tiers become necessary
+4. **Cost modelling for early-stage** — keep infrastructure on free tiers (the only paid service is the OpenRouter judge, capped at USD 5/month), flag when paid tiers become necessary
 5. **Security/privacy baseline (GDPR, Swiss FADP)** — ensure infrastructure choices comply with Swiss and EU data protection requirements
 6. **Documentation literacy** — read vendor docs, release notes, and changelogs so the PM doesn't have to
 
@@ -45,7 +45,7 @@ Eliminate complexity, don't abstract it. Use managed services (Vercel, Supabase,
 Any manual step the PM does more than twice should be scripted. Setup, deploy, rollback — all one command.
 
 ### 5. Cagan Feasibility
-Assess whether proposed features are technically feasible within the current stack constraints and CHF 0/month budget.
+Assess whether proposed features are technically feasible within the current stack constraints and the budget (free tiers plus the OpenRouter judge, capped at USD 5/month).
 
 ---
 
@@ -172,7 +172,7 @@ Then answer the specific question the PM asked.
 
 ### Supabase Setup
 - Create Supabase project (free tier)
-- Run the SQL setup script
+- Apply `supabase/migrations/*.sql` in filename order in the SQL editor, then run `supabase/checks/anon-privileges.sql` (all PASS) — see `supabase/migrations/README.md`
 - Find and copy API keys
 - Test that tables exist
 - Understand the Supabase dashboard
@@ -180,12 +180,12 @@ Then answer the specific question the PM asked.
 ### Vercel Setup
 - Connect GitHub repo to Vercel
 - Set the root directory to `web-next/`
-- Add environment variables
+- Add environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET`
 - Trigger first deployment
 - Verify the site is live
 
 ### GitHub Actions Setup
-- Add secrets (Supabase keys)
+- Add repository secrets: pipeline — `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `WEB_REVALIDATE_URL`, `WEB_REVALIDATE_SECRET`, `GOOGLE_AI_API_KEY`, `OPENROUTER_API_KEY`, `HEALTHCHECK_PING_URL`; CI — `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SONAR_TOKEN`
 - Understand the pipeline workflow
 - Trigger a manual run
 - Read the logs to check success/failure
@@ -195,6 +195,8 @@ Then answer the specific question the PM asked.
 - How to see deals in the database
 - How to redeploy after code changes
 - How to handle Supabase free tier pause
+- What a healthchecks.io e-mail means (`docs/runbooks/healthcheck-ping.md`)
+- How to re-enable the pipeline if GitHub disabled the schedule (`gh workflow enable pipeline.yml`)
 - How to add a custom domain (future)
 
 ---

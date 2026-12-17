@@ -76,7 +76,7 @@ Read these files:
 
 1. `/Users/kiran/ClaudeCode/basketch/CLAUDE.md` — project overview, folder structure
 2. `/Users/kiran/ClaudeCode/basketch/docs/technical-architecture.md` — infrastructure section, GitHub Actions workflow, Vercel config
-3. `/Users/kiran/ClaudeCode/basketch/docs/coding-standards.md` — testing commands, git conventions
+3. `/Users/kiran/ClaudeCode/basketch/CLAUDE.md` "Testing Commands" — authoritative test/type-check commands (`docs/coding-standards.md` predates Next.js; its paths are stale)
 4. Check what already exists: Glob for `*.yml`, `*.json`, `*.sh`, `Makefile` in the project
 
 ---
@@ -84,20 +84,20 @@ Read these files:
 ## What You Own
 
 ### 1. GitHub Actions Workflows
-- `pipeline.yml` — weekly data pipeline (Migros fetch + Coop fetch + process + store)
-- `ci.yml` — runs on every push: lint, type-check, test (TypeScript + Python)
+- `pipeline.yml` — deal pipeline, Mon/Tue/Thu 05:00 UTC: one `process-and-store` job (collect all seven retailers → classify → store → revalidate, retried only on exit 75), plus `keep-alive` (Supabase) and `workflow-keepalive` (GitHub 60-day disable)
+- `ci.yml` — on push to main/redesign/feat/** and PRs to main: type-check, vitest (pipeline, shared, web-next), pytest (`test_ocr.py`), web-next build + 404 artifact check, Playwright + axe, SonarQube Cloud quality gate
 - Cron timing, job dependencies, artifact handling, partial failure logic
 - Secrets configuration guide
 
 ### 2. Build Configuration
 - `package.json` for pipeline/ and web-next/ (scripts: build, test, lint, type-check)
-- `tsconfig.json` for pipeline/ and web-next/ (extending tsconfig.base.json, with @shared paths)
+- `tsconfig.json` for pipeline/ (extends `tsconfig.base.json`) and web-next/ (standalone Next.js config); `@shared/*` is for editor/tsc only — runtime code uses relative imports (CLAUDE.md)
 - `next.config.ts` for the frontend
-- `requirements.txt` for Python Coop scraper
-- ESLint / Prettier config (if used)
+- `pipeline/collection/infrastructure/migros/requirements.txt` for the Python Migros OCR step (`ocr.py`)
+- Biome config (`web-next/biome.jsonc`; lint is warn-only in CI). `pipeline/` has no linter — layering is enforced by architecture tests
 
 ### 3. Deployment
-- Vercel configuration (`vercel.json`, root directory, env vars)
+- Vercel project settings (Git integration builds `main`; root directory; env vars `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, `REVALIDATE_SECRET`). There is no `vercel.json`
 - Deployment verification script (after deploy, check the site loads, data renders)
 - Rollback procedure documentation
 
@@ -107,15 +107,15 @@ Read these files:
 - Clear separation: what's in `.env` (local), GitHub Secrets (CI), Vercel env (frontend)
 
 ### 5. Monitoring & Alerting
-- Pipeline failure notifications (GitHub Actions built-in email)
-- Supabase keep-alive (prevent free tier auto-pause)
+- Pipeline failure notifications: healthchecks.io dead-man ping with exit-code suffix (`docs/runbooks/healthcheck-ping.md`); alert rules (`transformation/domain/alerts.ts`) as GitHub annotations and job summary
+- Supabase keep-alive (`keep-alive` job) and schedule keep-alive (`workflow-keepalive` job, GitHub disables scheduled workflows after 60 days of repo inactivity; backstop `gh workflow enable pipeline.yml`)
 - Deployment status checks
 
 ---
 
 ## Setup Script
 
-Create a `setup.sh` that a PM can run to set up the entire project locally:
+`setup.sh` exists at the repo root — maintain it, do not recreate it:
 
 ```bash
 #!/bin/bash
@@ -124,7 +124,7 @@ echo "Setting up basketch..."
 
 # Install TypeScript dependencies
 cd pipeline && npm install && cd ..
-cd web && npm install && cd ..
+cd web-next && npm install && cd ..
 
 # Install Python dependencies
 pip install -r pipeline/collection/infrastructure/migros/requirements.txt
@@ -137,7 +137,7 @@ fi
 
 echo "Done! Next steps:"
 echo "1. Edit .env with your Supabase keys"
-echo "2. cd web && npm run dev (start frontend)"
+echo "2. cd web-next && npm run dev (start frontend)"
 echo "3. Read CLAUDE.md for the full guide"
 ```
 
@@ -145,13 +145,13 @@ echo "3. Read CLAUDE.md for the full guide"
 
 ## CI Pipeline (ci.yml)
 
-Runs on every push to main:
+Runs on push to `main`, `redesign`, `feat/**` and on pull requests to `main`:
 
 ```
 Jobs:
 1. lint-and-typecheck (TypeScript)
-   - npm run lint (pipeline + web)
-   - npx tsc --noEmit (pipeline + web)
+   - cd web-next && npx biome check . (warn-only; pipeline has no linter)
+   - tsc --noEmit run inside pipeline/ and web-next/ (locally: `./node_modules/.bin/tsc --noEmit -p tsconfig.json`; never `npx tsc` from repo root)
 
 2. test-typescript
    - npx vitest run (pipeline + web-next + shared)
@@ -159,19 +159,20 @@ Jobs:
 3. test-python
    - python -m pytest pipeline/collection/infrastructure/migros/
 
-4. build-frontend
-   - cd web && npm run build
-   - Verify dist/ output exists
+4. build-web-next
+   - cd web-next && npm run build && npm run verify:404-build
+5. e2e-web-next — Playwright + axe (after build)
+6. sonarqube — SonarQube Cloud quality gate (PRs and main)
 ```
 
-If any job fails, the push is flagged. Vercel still deploys (it has its own build) but the CI status shows red.
+If any job fails, the PR cannot merge (branch protection + SonarQube gate). Vercel builds independently, so a direct push to main would still deploy — always go through a PR.
 
 ---
 
 ## Principles
 
 1. **One command to set up.** `./setup.sh` and you're ready.
-2. **One push to deploy.** Push to main → Vercel auto-deploys.
+2. **One merge to deploy.** Merge the PR into main → Vercel builds and `basketch.vercel.app` follows production.
 3. **Fail with context.** Error messages must say WHAT failed, WHERE, and WHAT TO DO.
 4. **No manual steps in production.** Pipeline runs on cron. Frontend deploys on push. No SSH, no manual triggers for regular operations.
 5. **Secrets never in code.** All secrets in GitHub Secrets or Vercel env vars. `.env` is gitignored.
@@ -200,27 +201,27 @@ Document deployment procedures in: `/Users/kiran/ClaudeCode/basketch/docs/deploy
 These runbooks are shared with the SRE agent. DevOps owns the infrastructure fixes; SRE owns the monitoring that detects the problem.
 
 ### Runbook 1: Pipeline Failed — One Source
-**Symptom:** GitHub Actions shows one job failed (e.g., fetch-coop), other succeeded.
-**Impact:** Site shows deals from one store only + warning banner.
+**Symptom:** the run is `degraded`: one retailer reported `source-unavailable` / `source-changed` / `below-expected-yield` / `partially-parsed` in the job summary, NDJSON log and `pipeline_runs.store_results`.
+**Impact:** the other six retailers are refreshed; the failing store keeps its previous deals (stale sweep skips it) until they expire.
 **Diagnosis:**
 1. Go to GitHub → Actions → latest pipeline run
 2. Click the failed job → read the error log
 3. Common causes: a retailer endpoint down (503), flyer/HTML structure changed (parse error), weekly flyer not yet published (404 before Wed/Thu)
 **Fix:**
-- If source is temporarily down: wait, re-run manually via workflow_dispatch
-- If HTML structure changed: update the Coop scraper parsing logic
+- If source is temporarily down: wait for the next scheduled run (Mon/Tue/Thu); dispatch manually only if the PM approves — a dispatch re-collects all seven retailers (see the comment in `pipeline.yml`)
+- If the source changed shape: update that retailer's adapter in `pipeline/collection/infrastructure/<retailer>/` test-first against a newly captured fixture
 - If a source changed shape: compare against the saved fixture in the module's test fixtures; a parse yielding 0 items is `SourceChanged`, not success
 
-### Runbook 2: Pipeline Failed — Both Sources
-**Symptom:** All jobs failed or process-and-store failed.
+### Runbook 2: Pipeline Failed — Whole Run
+**Symptom:** `process-and-store` failed (exit 1, or exit 75 on both attempts); healthchecks.io e-mail received
 **Impact:** No new data this week. Site shows last week's data + "Deals may be outdated" banner.
 **Diagnosis:**
-1. Check GitHub Actions logs for both jobs
+1. Read the job log and job summary of the failed run (alerts are annotations)
 2. Check if GitHub Actions itself had an outage (githubstatus.com)
 3. Check if Supabase is reachable
 **Fix:**
 - Re-run manually
-- If persistent: check each source independently (run fetch scripts locally)
+- If persistent: reproduce locally with `cd pipeline && npm start` (= `tsx run.ts`) or the failing adapter's tests
 
 ### Runbook 3: Supabase Paused
 **Symptom:** Site loads but shows no data. Supabase queries timeout.
@@ -252,6 +253,10 @@ These runbooks are shared with the SRE agent. DevOps owns the infrastructure fix
 - Large bundle: check for unnecessary imports, tree-shake
 - Slow query: check indexes, check if too many active deals
 - Image loading: check if images are lazy-loaded
+
+### Runbook 6: Schedule Disabled
+**Symptom:** no pipeline runs; healthchecks.io reports missing ping.
+**Fix:** `gh workflow enable pipeline.yml` (or Actions → Deal Pipeline → Enable workflow); check `gh workflow list --all`.
 
 ---
 

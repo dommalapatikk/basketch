@@ -92,7 +92,7 @@ Named exports only (no default exports). Union types over enums.
 - **Value objects over primitives:** `Money`, `Discount`, `ValidityPeriod`, `CropRegion`, `PriceBasis`. A bare `number` carrying francs is a defect.
 - **Invariants are enforced in the constructor**, never by a caller remembering to check. An invariant that only exists in a markdown file is a comment, not an invariant.
 - **Every retailer adapter is an anti-corruption layer.** Retailer vocabulary (`insteadPriceText`, `_tracking_item_category2`, `prd_page`, `refiningId`) dies inside the adapter and never reaches the domain.
-- **The domain layer imports no infrastructure** — no fetch, no PDF library, no Supabase. Enforce with ESLint `no-restricted-imports`, not prose.
+- **The domain layer imports no infrastructure** — no fetch, no PDF library, no Supabase. Enforced by the architecture tests (`pipeline/architecture.test.ts`, `pipeline/collection/domain/architecture.test.ts`), not prose — `pipeline/` has no linter (`docs/technical-architecture.md` §5.2).
 - **Reject over-engineering.** One developer, 10–50 users, free tier. Aggregates, value objects, invariants and ACLs pay for themselves here. Repositories-wrapping-repositories, event buses and CQRS do not.
 
 **The invariants:**
@@ -141,6 +141,10 @@ cd web-next  && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
 > type-check. Always run the folder-local binary above, and never pipe it through
 > anything that swallows the exit code (`| tail` keeps `tail`'s status, not
 > `tsc`'s — use `${PIPESTATUS[0]}` or do not pipe).
+>
+> **Enforced since 2026-12-17:** `.claude/hooks/guard-typecheck.sh` (PreToolUse, Bash) blocks `npx tsc` run from a folder
+> with no local `tsc` (repo root, `docs/`, a worktree root) and `tsc` piped without `PIPESTATUS`/`pipefail`. `cd web-next &&
+> npx tsc --noEmit` (as CI runs it) still passes.
 
 ## Environment Variables
 
@@ -161,7 +165,7 @@ cd web-next  && ./node_modules/.bin/tsc --noEmit -p tsconfig.json
 - **Never copy product photographs.** Art. 2 Abs. 3bis URG protects Swiss product photos by default. Store `{pageImageUrl, x, y, w, h}` and crop in the browser via CSS. The image is fetched by the visitor from the retailer; it is never reproduced on basketch infrastructure.
 - **Price comparisons must be objectively correct** (Art. 3(1)(e) UWG). Show the validity window, expire aggressively, never imply exhaustiveness, and **always label member-only prices** (Lidl Plus, Supercard, Cumulus).
 - **Filter personal data at parse time** — reviews, usernames, named staff.
-- One fetch per store per week. Honest user agent with contact address.
+- **Don't slow the source** (`docs/data-source-research-2026-09-07.md`, Tier 1 point 3, where "one fetch per store per week" was the safe example). The pipeline makes up to **three scheduled collections a week** (Mon/Tue/Thu, `pipeline.yml`), each fetching every store's weekly flyer once — PM decision 2026-12-17: this is fine. Do not add dispatch storms (see the comment in `pipeline.yml`). Honest user agent with contact address.
 - **One paid service, capped; everything else free.** GitHub Actions free tier, Supabase free 500 MB, Vercel Hobby, and Gemini on the **free tier** (the Google project behind `GOOGLE_AI_API_KEY` must have **no billing account**). The **only** paid dependency is **OpenRouter** (`openai/gpt-5-nano`, the classification *judge*), approved by the PM on **2026-09-15**, capped at **USD 5 per month**. The cap is enforced three ways: (1) the CI key's own OpenRouter credit limit with a **monthly** reset and auto top-up off — a PM-owned setting the code reads at run start and refuses to spend without, including refusing a limit that resets on any other cadence (a USD 5 *daily* limit would permit ~USD 150 a month); (2) `SpendLedger` in `transformation/domain/spend.ts` reserves a call's worst-case cost before it is made and settles the actual cost after, so an unknown outcome is charged at the worst case, never at zero; (3) every paid call sends an explicit `max_tokens`. If the allowance cannot be read, the run continues **without the judge** rather than guessing (AP-10). Adding a paid service, or raising the cap, is a PM decision recorded in an ADR. **No paid unblocking proxy, ever** — that is a legal line, not a budget one (see "Never circumvent" above).
 
 ## Universal Resolution Loop
@@ -195,7 +199,7 @@ Every module follows this loop:
 
 ```
 GUIDE    -> Read CLAUDE.md + collection-module-design.md + data-source-research before writing anything
-GENERATE -> Build ONE module (follow build order below)
+GENERATE -> Build ONE module or fix at a time
 VERIFY   -> Self-check 4 gates: compiles, tests pass, standards, architecture
          -> Then invoke code-reviewer agent for independent review
 SOLVE    -> Fix issues from review (accept/disagree/escalate per finding)
@@ -203,7 +207,10 @@ VERIFY   -> Code reviewer re-checks ONLY fixed items -> loop until zero open fin
 NEXT     -> Move to next module
 ```
 
-**Build order (collection module, test-driven):**
+**Build order (collection module, test-driven) — COMPLETE, kept as history (checked 2026-12-17).** All seven adapters exist under
+`pipeline/collection/infrastructure/`; step 9 was built as the tiered classifier + OpenRouter judge rather than a Denner-scored gate
+(`docs/technical-architecture.md` §5); step 10 is wired through `pipeline/composition.ts` / `run-pipeline.ts`, and the frontend renders
+flyer crops (`web-next/src/components/ui/product-image.tsx`). New work follows the AC/DC loop above, one module or fix at a time.
 1. Domain — `Money`, `Discount`, `ValidityPeriod`, `PriceBasis`, `ProductImage`, `Offer` invariants
 2. `OfferSource` port + shared adapter contract test
 3. `DennerApiSource` — simplest, and it is the categorisation marking scheme
@@ -218,7 +225,7 @@ NEXT     -> Move to next module
 ## Common Pitfalls
 
 - Do NOT use npm workspaces. Each folder has its own package.json. Install separately.
-- Do NOT put `SUPABASE_SERVICE_ROLE_KEY` in frontend code. It grants full write access.
+- Do NOT put `SUPABASE_SERVICE_ROLE_KEY` in frontend code. It grants full write access. (`.claude/hooks/guard-service-key.sh` blocks any write to `web-next/` that mentions it.)
 - Do NOT throw errors in pipeline source modules. Return a result — and do not treat empty as success.
 - Do NOT create barrel files (index.ts re-exports). Import from the source file directly.
 - Do NOT store generated deal JSON files in git.
@@ -263,7 +270,7 @@ basketch has **19 agents** in `.claude/agents/`. Ask for one by name ("use the b
 
 **Typical build session:**
 1. Read this file (CLAUDE.md) + `docs/collection-module-design.md`
-2. Invoke `builder`: "Build the domain layer (Step 1)"
+2. Invoke `builder` with one module or fix, test first
 3. Builder writes tests first, then code, self-verifies against `docs/builder-checklist.md`
 4. Invoke `code-reviewer`
 5. If Needs Changes: fix and re-review. If Approved: next module.
